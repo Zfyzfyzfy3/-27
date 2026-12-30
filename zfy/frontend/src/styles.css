@@ -37,6 +37,17 @@ body {
   gap: 12px;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sources {
+  font-size: 11px;
+  color: #b3b8c2;
+}
+
 .logo {
   width: 44px;
   height: 44px;

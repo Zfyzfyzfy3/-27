@@ -107,3 +107,25 @@ def test_agent_tools_mysql():
     )
     assert cmp_res["a"]["size"] == 65 and cmp_res["b"]["size"] == 75
     assert "背光分区数" in cmp_res["compare"]
+
+
+def test_slot_parsing_edge_cases():
+    from app.agent import parse_slots
+
+    assert parse_slots("预算 4000 到 5000，55-65寸都行")["budget"] == 5000
+    assert parse_slots("2026款电视，预算3000左右")["budget"] == 3000
+    assert parse_slots("预算 4 千左右")["budget"] == 4000
+    assert "x" in parse_slots("红米电视X 2026 值得买吗")["series"]
+    assert parse_slots("2026款小米电视 S Mini LED 有哪些尺寸")["sizes"] == [] and parse_slots(
+        "2026款小米电视 S Mini LED 有哪些尺寸"
+    )["budget"] is None
+
+
+def test_product_404_and_healthz_db():
+    assert client.get("/api/presale/products/not-exist-id").status_code == 404
+
+    r = client.get("/healthz")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["db_ok"] is True
+    assert data["agent"] == "smolagents"

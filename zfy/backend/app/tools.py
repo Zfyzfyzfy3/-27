@@ -53,7 +53,11 @@ def search_products(size: str = "", max_price: int = 0, series: str = "", keywor
     if budget is not None:
         # 优先参考价在预算内的机型，再按价格升序，最多 10 条
         items.sort(key=lambda p: (p["price"] > budget, abs(p["size"] - (sz or p["size"])), p["price"]))
-    return json.dumps({"total": len(items), "items": [_brief(p) for p in items[:10]]}, ensure_ascii=False)
+    within_budget = sum(1 for p in items if budget is None or p["price"] <= budget or (p.get("price_low") or 10**9) <= budget)
+    return json.dumps(
+        {"total": len(items), "within_budget": within_budget, "items": [_brief(p) for p in items[:10]]},
+        ensure_ascii=False,
+    )
 
 
 @tool

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Input, Tag } from 'antd';
-import { RobotOutlined, SendOutlined, UserOutlined } from '@ant-design/icons';
+import { PlusOutlined, RobotOutlined, SendOutlined, UserOutlined } from '@ant-design/icons';
 
 import { sendChat } from './api';
 import type { ChatMessage, Recommendation } from './types';
@@ -51,7 +51,7 @@ function RecCard({ rec }: { rec: Recommendation }) {
 }
 
 export default function App() {
-  const [sessionId] = useState(() => `zfy-${Date.now()}`);
+  const [sessionId, setSessionId] = useState(() => `zfy-${Date.now()}`);
   const [messages, setMessages] = useState<ChatMessage[]>([
     { id: 'greeting', role: 'assistant', content: GREETING },
   ]);
@@ -63,6 +63,13 @@ export default function App() {
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, loading]);
+
+  const onReset = () => {
+    if (loading) return;
+    setSessionId(`zfy-${Date.now()}`);
+    setMessages([{ id: 'greeting', role: 'assistant', content: GREETING }]);
+    setInput('');
+  };
 
   const onSend = async (preset?: string) => {
     const text = (preset ?? input).trim();
@@ -79,6 +86,7 @@ export default function App() {
           role: 'assistant',
           content: resp.answer,
           recommendations: resp.recommendations,
+          sources: resp.sources,
         },
       ]);
     } catch (e) {
@@ -107,7 +115,12 @@ export default function App() {
             <div className="subtitle">小米电视 · 需求分析 / 机型推荐 / 参数对比</div>
           </div>
         </div>
-        <Tag color="orange">zfy · /api/presale · :8001</Tag>
+        <div className="header-actions">
+          <Tag color="orange">zfy · /api/presale · :8001</Tag>
+          <Button size="small" icon={<PlusOutlined />} onClick={onReset} disabled={loading}>
+            新对话
+          </Button>
+        </div>
       </header>
 
       <div className="chat-body" ref={bodyRef}>
@@ -124,6 +137,9 @@ export default function App() {
                     <RecCard key={rec.id} rec={rec} />
                   ))}
                 </div>
+              )}
+              {m.sources && m.sources.length > 0 && (
+                <div className="sources">数据来源：{m.sources.join('；')}</div>
               )}
             </div>
           </div>

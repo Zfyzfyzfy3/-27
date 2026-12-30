@@ -7,6 +7,7 @@
 - **系统提示词**：`app/prompts/system.md`（角色设定 + 工具使用规则 + 回复格式）
 - **MySQL 工具**：`search_products` / `get_product_detail` / `compare_products`，直接查询 MySQL 商品库
 - **商品数据**：MySQL 8.0（17 个系列 / 61 个真实在售尺寸 SKU，覆盖 2020–2027 款），无 API Key 或 Agent 异常时自动降级本地规则引擎
+- **实现架构**：见 [ARCHITECTURE.md](./ARCHITECTURE.md)（总体架构、请求时序、数据模型、部署拓扑）
 
 ## 目录结构
 
@@ -41,9 +42,10 @@ zfy/
 
 - 后端：Python 3.11 + FastAPI + Uvicorn + Pydantic + SQLAlchemy + PyMySQL
 - Agent：smolagents 1.26+（ToolCallingAgent，OpenAIServerModel 对接 DeepSeek）
-- 数据库：MySQL 8.0（utf8mb4），本地 Docker 启动测试实例
-- 大模型：DeepSeek `deepseek-chat`（`https://api.deepseek.com/v1`，OpenAI 兼容）
-- 前端：React 18 + TypeScript + Vite + Ant Design 5
+- 数据库：MySQL 8.0（utf8mb4），本地 Docker 启动测试实例（compose 带 healthcheck）
+- 大模型：DeepSeek `deepseek-chat`（`https://api.deepseek.com/v1`，OpenAI 兼容，45s 超时、单次重试）
+- 前端：React 18 + TypeScript + Vite + Ant Design 5（支持新对话、推荐卡片、数据来源展示）
+- 详细架构与流程图：[ARCHITECTURE.md](./ARCHITECTURE.md)
 
 ## 本地 MySQL
 
@@ -155,12 +157,13 @@ npm run dev        # http://127.0.0.1:5174 ，已代理 /api/presale -> 8001
 
 ### GET /api/presale/products
 
-查询参数：`size`、`max_price`、`series`、`q`、`limit`（对应 SQL 条件查询）。
+查询参数：`size`、`min_price`、`max_price`、`series`、`q`、`limit`（默认 100，对应 SQL 条件查询）。
 `GET /api/presale/products/{id}` 查看单个机型详情。
 
 ### GET /healthz
 
-返回 `{ "status": "ok", "module": "presale", "owner": "zfy", "llm_enabled": true, "agent": "smolagents" }`。
+返回 `{ "status": "ok", "module": "presale", "owner": "zfy", "llm_enabled": true, "agent": "smolagents", "db_ok": true }`。
+数据库不可用时 `status` 为 `degraded`、`db_ok` 为 `false`。
 
 ## 商品数据
 
