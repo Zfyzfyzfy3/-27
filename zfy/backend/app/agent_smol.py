@@ -27,6 +27,7 @@ def _build_agent(max_steps: int) -> ToolCallingAgent:
         model_id=config.get_model(),
         api_base=config.get_base_url().rstrip("/") + "/v1",
         api_key=config.get_api_key(),
+        client_kwargs={"timeout": config.get_timeout(), "max_retries": 1},
     )
     return ToolCallingAgent(
         tools=ALL_TOOLS,
@@ -36,6 +37,14 @@ def _build_agent(max_steps: int) -> ToolCallingAgent:
         verbosity_level=LogLevel.ERROR,
         return_full_result=True,
     )
+
+
+def _clean_answer(text: str) -> str:
+    """去掉模型偶尔输出的 Markdown 加粗/标题符号，前端按纯文本展示。"""
+    cleaned = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+    cleaned = re.sub(r"(?m)^\s{0,3}#{1,6}\s*", "", cleaned)
+    cleaned = re.sub(r"(?m)^\s*[-*•]\s+", "· ", cleaned)
+    return cleaned.strip()
 
 
 def _parse_json_any(text) -> Optional[dict]:
@@ -164,7 +173,7 @@ def run_chat(
     """运行 smolagents 导购 Agent，返回统一 ChatResponse；异常由调用方降级处理。"""
     agent = _build_agent(max_steps=config.get_max_steps())
     result = agent.run(_build_task(state_summary, question, last_products))
-    answer = str(getattr(result, "output", result) or "").strip()
+    answer = _clean_answer(str(getattr(result, "output", result) or ""))
     if not answer:
         raise ValueError("agent 返回空回答")
 

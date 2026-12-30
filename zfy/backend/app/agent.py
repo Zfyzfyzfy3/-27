@@ -18,7 +18,10 @@ logger = logging.getLogger(__name__)
 SERIES_PATTERNS: list[tuple[str, list[str]]] = [
     ("s_pro", ["s pro", "spro", "s pro mini"]),
     ("s", ["s mini", "s系列", "小米电视s", "小米电视 s"]),
-    ("x", ["redmi x", "redmi电视x", "redmi 电视 x", "红米x", "红米 x", "redmi电视 x"]),
+    (
+        "x",
+        ["redmi x", "redmi电视x", "redmi 电视 x", "红米x", "红米 x", "redmi电视 x", "红米电视x", "红米电视 x", "红米 电视 x"],
+    ),
     ("a_pro", ["a pro", "apro"]),
     ("a", ["redmi a", "redmi a系列", "红米a", "a系列", "redmi 智能电视 a", "redmi电视a"]),
     ("max", ["max"]),
@@ -64,12 +67,15 @@ MAX_SESSIONS = 2000
 
 
 def _get_state(session_id: str) -> SlotState:
+    """按 session_id 取会话槽位；访问即刷新到队尾，超上限时淘汰最久未使用的会话。"""
     with _LOCK:
-        if session_id not in _SESSIONS:
+        state = _SESSIONS.pop(session_id, None)
+        if state is None:
             if len(_SESSIONS) >= MAX_SESSIONS:
                 _SESSIONS.pop(next(iter(_SESSIONS)))
-            _SESSIONS[session_id] = SlotState()
-        return _SESSIONS[session_id]
+            state = SlotState()
+        _SESSIONS[session_id] = state
+        return state
 
 
 def _extract_sizes(text: str) -> list[int]:
@@ -78,12 +84,24 @@ def _extract_sizes(text: str) -> list[int]:
 
 def _extract_budget(text: str) -> Optional[int]:
     candidates: list[int] = []
+
+    def add(value: int) -> None:
+        # 过滤 "2026 款" 这类年份，除非明确带「元/块」
+        if 2015 <= value <= 2030 and not re.search(rf"{value}\s*(?:元|块)", text):
+            return
+        candidates.append(value)
+
     for m in re.findall(r"(\d+(?:\.\d+)?)\s*[千kK]\s*(?:元|块|左右|以内)?", text):
-        candidates.append(int(float(m) * 1000))
+        add(int(float(m) * 1000))
     for m in re.findall(r"(\d{3,6})\s*(?:元|块)", text):
-        candidates.append(int(m))
+        add(int(m))
     for m in re.findall(r"(?:预算|价位|价格|不超过|最多|以内|以下)\D{0,6}(\d{3,6})", text):
-        candidates.append(int(m))
+        add(int(m))
+    for m in re.findall(r"(\d{3,6})\s*(?:左右|上下)", text):
+        add(int(m))
+    for lo, hi in re.findall(r"(\d{3,6})\s*[-~～到至]\s*(\d{3,6})(?!\s*(?:英寸|寸|吋))", text):
+        if int(hi) >= 500:  # 排除 "55-65寸" 这类尺寸区间
+            add(int(hi))
     if not candidates:
         return None
     return max(candidates)
