@@ -1,0 +1,22 @@
+# 本地测试用 MySQL（8.0，utf8mb4）
+# 启动：cd zfy/backend && docker compose up -d
+# 首次启动会自动执行 sql/init.sql 建库建表并导入商品数据
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: gra-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: gra_tv
+      MYSQL_USER: gra
+      MYSQL_PASSWORD: gra123456
+    ports:
+      - "3306:3306"
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - gra_mysql_data:/var/lib/mysql
+
+volumes:
+  gra_mysql_data:
